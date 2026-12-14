@@ -110,16 +110,13 @@ def test_azure_probe_uses_isolated_compute_list_and_closes_credential(
             calls["client"] = (credential, subscription_id, kwargs)
             self.virtual_machines = VirtualMachines()
 
-    identity = module(
-        "azure.identity",
-        DefaultAzureCredential=lambda **kwargs: calls.setdefault(
-            "credential_options", kwargs
-        ) or Credential(),
-    )
     # Use an explicit factory so the fake credential is stable and closable.
     credential = Credential()
-    identity.DefaultAzureCredential = lambda **kwargs: (
-        calls.setdefault("credential_options", kwargs) and credential
+    identity = module(
+        "azure.identity",
+        DefaultAzureCredential=lambda **kwargs: (
+            calls.setdefault("credential_options", kwargs) and credential
+        ),
     )
     compute = module(
         "azure.mgmt.compute",
@@ -171,8 +168,9 @@ def test_gcp_probe_uses_isolated_compute_instances_list(monkeypatch, provider_se
         "project": "gcp-test-project",
         "zone": "us-central1-a",
     }
-    assert calls["list"] == {"request": calls["list"]["request"], "timeout": 5}
-    assert calls["list"]["request"].__class__ is ListInstancesRequest
+    assert set(calls["list"]) == {"request", "timeout"}
+    assert calls["list"]["timeout"] == 5
+    assert isinstance(calls["list"]["request"], ListInstancesRequest)
 
 
 def test_oci_probe_uses_isolated_compute_list_instances(monkeypatch, provider_settings):
