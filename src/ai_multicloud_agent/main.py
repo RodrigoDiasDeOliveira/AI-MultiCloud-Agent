@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 import json
 import typer
 from rich.console import Console
@@ -44,10 +44,10 @@ def health_providers_preflight() -> dict:
 
 
 @app.get("/health/providers/connectivity")
-def health_providers_connectivity(timeout: int = 8) -> dict:
+def health_providers_connectivity(
+    timeout: int = Query(default=8, ge=1, le=15),
+) -> dict:
     """Run bounded, read-only API probes against configured cloud providers."""
-    if timeout < 1 or timeout > 15:
-        return {"error": "timeout must be between 1 and 15 seconds"}
     return run_connectivity_checks(timeout=timeout)
 
 
