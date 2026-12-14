@@ -1,237 +1,188 @@
-
-
 # AI-MultiCloud-Agent
 
-**MCP Server completo para gerenciamento multi-cloud com AI Agents**
+**Version:** 0.2.0  
+**Package:** `ai-multicloud-agent`  
+**Runtime:** Python 3.11+  
+**Primary interface:** FastMCP server with a Typer CLI
 
-Projeto moderno (2026) que expõe um **Model Context Protocol (MCP) Server** permitindo que agentes de IA controlem infraestrutura completa em **AWS, Azure, Google Cloud e Oracle OCI** usando linguagem natural.
+AI-MultiCloud-Agent provides an MCP server and a dynamically discovered catalog of cloud-management tools. It contains provider adapters and tool modules for AWS, Azure, Google Cloud and Oracle Cloud Infrastructure (OCI).
 
-**Status:** implementação em desenvolvimento; o repositório contém caminhos de MCP e ferramentas cloud, mas CI, entrypoint/healthcheck, dependências opcionais e comportamento de cada provedor precisam de verificação antes de afirmar prontidão para produção.
+**Current status:** development prototype. Source files exist for multiple providers, but the availability of each tool depends on optional SDK installation, credentials, permissions and provider-specific validation. This repository should not be described as production-ready or as a complete autonomous AI agent.
 
-Consulte a [revisão de evidências de implementação](docs/ai-multicloud-agent-implementation-evidence-2026-10-11.md) para a comparação entre README, código, CI e Docker.
+For the source-level comparison between the README, code, CI, Docker entrypoint and provider adapters, see [the implementation evidence review](docs/ai-multicloud-agent-implementation-evidence-2026-10-11.md).
 
-## ✨ Funcionalidades
+## What is implemented
 
-- Suporte completo a múltiplas nuvens (AWS + Azure + GCP + Oracle OCI)
-- Categorias de ferramentas:
-  - **Compute** (VMs, scaling, instances)
-  - **Storage** (Object, Block, File)
-  - **Database** (RDS, Cosmos DB, Cloud SQL, Autonomous DB)
-  - **Networking** (VPC, Load Balancers, Firewalls, CDN)
-  - **IAM** (Roles, Policies, Users)
-  - **Serverless** (Lambda, Azure Functions, Cloud Functions)
-  - **Containers** (ECS, AKS, GKE, OKE)
-  - **Monitoring & Logging**
-  - **Security** (KMS, Key Vault, WAF, Certificates)
-- Padrão **search-and-execute** nativo do MCP
-- Auto-discovery de tools
-- Logging estruturado + segurança
-- Pronto para Docker e produção
+- FastMCP server entrypoint and Typer commands.
+- Dynamic tool registration and discovery.
+- Provider abstractions and provider-specific tool modules for AWS, Azure, GCP and OCI.
+- Optional dependency groups for cloud SDKs, so a base installation does not include every provider SDK.
+- A separate FastAPI application object with `/health`, `/health/providers` and `/tools` routes.
+- Unit and integration test files under `tests/`.
 
-## 🚀 Como Instalar e Rodar
+The available tool set is installation-dependent. Missing optional SDKs can cause provider modules to be skipped during discovery. A configured credential or a positive configuration preflight is not proof that a cloud API call will succeed or that the identity has the required permissions.
 
-### 1. Clone e Configure o Ambiente
+## Runtime boundaries
+
+### Default MCP command
+
+The CLI command:
 
 ```bash
-# Clone o repositório
-git clone https://github.com/seuusuario/ai-multicloud-agent.git
-cd ai-multicloud-agent
-
-# Crie um arquivo .env com suas credenciais
-cp .env.example .env
-# Edite o .env com suas chaves das clouds (veja seção de Credenciais abaixo)
+ai-multicloud-agent run --host 0.0.0.0 --port 8000
 ```
 
-### 2. Instale Dependências Base
+registers tools and starts the FastMCP server through `mcp.run()`. It does **not** start the separately declared FastAPI application.
+
+### Separate FastAPI application
+
+`ai_multicloud_agent.main` also exports a FastAPI object. It is a separate runtime path and must be started independently, for example:
 
 ```bash
-# Instalação básica (only MCP Server)
-pip install -e .
-
-# OU com dependências de desenvolvimento
-pip install -e ".[dev]"
+uvicorn ai_multicloud_agent.main:app --host 0.0.0.0 --port 8001
 ```
 
-### 3. Instale Dependências de Cloud (Opcional)
+Its routes are:
 
-Instale apenas os provedores de nuvem que você planeja usar:
+- `GET /health`
+- `GET /health/providers`
+- `GET /tools`
+
+The provider health checks are configuration/preflight signals; they do not prove live access, permissions or successful resource operations.
+
+### Agent behavior
+
+The repository contains MCP tools and agent-related code, but the default CLI starts the MCP server. The conversational `MultiCloudAgent` path described in the implementation review uses keyword-based branching and scripted responses; it is not evidence of a complete LLM planner that autonomously selects, executes and verifies cloud operations. A separate experimental agent path must be assessed independently before being described as part of the default runtime.
+
+## Provider dependencies
+
+Install only the providers required for the environment. The SDKs are optional extras in `pyproject.toml`.
+
+| Provider | Extra |
+|---|---|
+| AWS | `aws` |
+| Azure | `azure` |
+| Google Cloud | `gcp` |
+| Oracle OCI | `oci` |
+| Keyring support | `security` |
+| Development tools | `dev` |
+
+## Installation
 
 ```bash
-# AWS
-pip install -e ".[aws]"
+git clone https://github.com/RodrigoDiasDeOliveira/AI-MultiCloud-Agent.git
+cd AI-MultiCloud-Agent
 
-# Azure
-pip install -e ".[azure]"
+# Base package and CLI/MCP dependencies
+python -m pip install -e .
 
-# Google Cloud
-pip install -e ".[gcp]"
+# Development and test dependencies
+python -m pip install -e ".[dev]"
 
-# Oracle OCI
-pip install -e ".[oci]"
-
-# Todas as nuvens
-pip install -e ".[aws,azure,gcp,oci]"
-
-# Com segurança via keyring
-pip install -e ".[security]"
-
-# Frontend Streamlit
-pip install -e ".[frontend]"
+# Install only the cloud SDKs required for this environment
+python -m pip install -e ".[aws,gcp]"
 ```
 
-### 4. Configure as Credenciais
-
-Edite o arquivo `.env` com suas credenciais:
+Replace the optional extras with the providers you intend to use. To install all provider SDKs:
 
 ```bash
-# Abra e edite o arquivo
-nano .env
-# (ou use seu editor preferido)
+python -m pip install -e ".[aws,azure,gcp,oci]"
 ```
 
-**Credenciais por Provedor:**
+## Configuration
 
-#### AWS
+Create a local `.env` from `.env.example` and supply only the credentials for the providers you intend to use. Never commit credential values.
+
+Examples of environment variable names:
+
 ```env
-AWS__ACCESS_KEY_ID=AKIA5YOURKEY
-AWS__SECRET_ACCESS_KEY=your-secret-key
-AWS__REGION=us-east-1
-```
-Ou use `~/.aws/credentials` deixando estas linhas vazias.
+AWS__ACCESS_KEY_ID=
+AWS__SECRET_ACCESS_KEY=
+AWS__REGION=
 
-#### Azure
-```env
-AZURE__TENANT_ID=your-tenant-id
-AZURE__CLIENT_ID=your-client-id
-AZURE__CLIENT_SECRET=your-client-secret
-AZURE__SUBSCRIPTION_ID=your-subscription-id
-```
+AZURE__TENANT_ID=
+AZURE__CLIENT_ID=
+AZURE__CLIENT_SECRET=
+AZURE__SUBSCRIPTION_ID=
 
-#### Google Cloud
-```env
-GCP__PROJECT_ID=your-project-id
-GCP__CREDENTIALS_PATH=~/.gcp/service-account-key.json
+GCP__PROJECT_ID=
+GCP__CREDENTIALS_PATH=
+
+OCI__CONFIG_FILE=
+OCI__PROFILE=DEFAULT
+OCI__NAMESPACE=
+OCI__COMPARTMENT_ID=
 ```
 
-#### Oracle OCI
-```env
-ORAC LE__CONFIG_FILE=~/.oci/config
-ORAC LE__PROFILE=DEFAULT
-ORAC LE__NAMESPACE=your-namespace
-ORAC LE__COMPARTMENT_ID=your-compartment-id
-```
+Use the cloud provider's supported identity mechanism where possible, and apply least-privilege permissions. Do not copy real secrets into issue reports, logs or documentation.
 
-### 5. Inicie o Server MCP
+## CLI commands
 
 ```bash
-# Iniciar na porta padrão (8000)
+# Start the MCP server
 ai-multicloud-agent run
 
-# Com opções personalizadas
-ai-multicloud-agent run --host 0.0.0.0 --port 3000 --verbose
+# Set host, port and verbose logging
+ai-multicloud-agent run --host 0.0.0.0 --port 8000 --verbose
 
-# Listar todas as tools disponíveis
+# Inspect registered tool categories
 ai-multicloud-agent tools
-
-# Filtrar tools por categoria
 ai-multicloud-agent tools compute
 ai-multicloud-agent tools storage
 ai-multicloud-agent tools database
 
-# Ver versão
+# Display package version
 ai-multicloud-agent version
 ```
 
-## 🧪 Testes
+## Tests and CI status
+
+Test modules are present under `tests/unit` and `tests/integration`. Run them with:
 
 ```bash
-# Execute a suíte de testes completa
-ai-multicloud-agent run  # Valida estrutura geral
-
-# Com pytest
-pip install -e ".[dev]"
-pytest -v
-pytest -q  # modo silencioso
+python -m pip install -e ".[dev]"
+pytest -q
 ```
 
-## 🔌 API FastAPI (Health Check)
+**CI limitation:** the current `.github/workflows/ci.yml` contains unresolved merge-conflict markers. GitHub Actions cannot treat that file as a valid workflow until the conflict is resolved. The presence of tests or a workflow file is not evidence of a passing current CI run.
 
-O projeto exporta uma aplicação FastAPI para testes e health checks:
+## Docker status
 
-```python
-from ai_multicloud_agent.main import app
+A Dockerfile and Docker Compose definition are present. Their default command starts the MCP CLI, while their configured health checks request the FastAPI `/health` route. Because the default MCP command does not start the separate FastAPI application, this health-check/entrypoint pairing is not established as valid. Do not use a successful image build as proof that the container health check or HTTP API is operational.
+
+The container also installs the base dependency set only; provider SDK extras must be included deliberately if the image is expected to expose those provider tools.
+
+## Safety and operational limits
+
+- Some cloud tool functions can create, stop or otherwise modify real cloud resources.
+- The reviewed source does not establish one centralized approval and policy gate for every mutating provider operation.
+- Provider adapters and tool modules do not prove live provider connectivity or permissions.
+- Do not use production credentials or grant broad cloud permissions to this prototype.
+- Before controlled use, validate each provider/tool separately, restrict credentials to a dedicated test scope, and require explicit human confirmation for high-impact changes.
+- No current production deployment or end-to-end multi-cloud operation is claimed by this README.
+
+## Repository layout
+
+```text
+src/ai_multicloud_agent/
+  main.py                 # Typer CLI and separately exported FastAPI app
+  config/                 # Pydantic settings
+  core/                   # Provider and tool abstractions
+  providers/              # AWS, Azure, GCP and OCI adapters
+  tools/                  # Provider/category tool modules
+  mcp/                    # FastMCP server
+  utils/                  # Logging and helper utilities
+tests/
+docs/
+pyproject.toml
+Dockerfile
+docker-compose.yml
 ```
 
-**Endpoints Disponíveis:**
+## Contributing
 
-- `GET /health` — Status geral do servidor
-- `GET /health/providers` — Status de cada cloud provider
-- `GET /tools` — Descoberta automática de tools
-
-**Exemplo:**
-```bash
-# Executar apenas a API FastAPI
-python -c "from ai_multicloud_agent.main import app; print(app.routes)"
-```
-
-## 🐳 Docker
-
-```bash
-# Build da imagem
-docker build -t ai-multicloud-agent:latest .
-
-# Executar com credenciais via env vars
-docker run -e AWS__ACCESS_KEY_ID=your-key \
-           -e AWS__SECRET_ACCESS_KEY=your-secret \
-           -p 8000:8000 ai-multicloud-agent:latest
-```
-
-## 📦 Estrutura do Projeto
-
-```
-ai-multicloud-agent/
-├── src/ai_multicloud_agent/
-│   ├── main.py                 # CLI Typer + FastAPI app
-│   ├── config/settings.py      # Configuração via pydantic
-│   ├── core/                   # Abstrações base (providers, registry)
-│   ├── providers/              # Factory e adapters (AWS, Azure, GCP, OCI)
-│   ├── tools/                  # Ferramentas por categoria
-│   │   ├── compute/
-│   │   ├── storage/
-│   │   ├── database/
-│   │   ├── networking/
-│   │   ├── iam/
-│   │   └── ...
-│   ├── mcp/                    # Servidor MCP via fastmcp
-│   └── utils/                  # Logging, segurança, helper
-├── tests/
-│   ├── unit/
-│   └── integration/
-├── docs/
-│   └── architecture.md
-└── pyproject.toml              # Dependências e metadata
-```
-
-## 🔐 Segurança
-
-- Credenciais **nunca** são logadas
-- Suporte a `keyring` para armazenamento seguro (opção `resolve_secret`)
-- Use `.env` local (não versionado) para credenciais
-- Em produção, use variáveis de ambiente ou secrets do seu orchestrator
-
-## 📌 Notas Importantes
-
-- O pacote usa layout `src/` seguindo PEP 420
-- Ferramentas são auto-descobertas via `pkgutil`
-- Azure/GCP com dependências parciais serão ignoradas se libs não estiverem instaladas
-- Use `LOG_LEVEL=DEBUG` no `.env` para troubleshooting
-- Compatível com Python 3.11+
-
-## 🤝 Contribuindo
-
-Para adicionar novas tools:
-
-1. Crie um arquivo em `src/ai_multicloud_agent/tools/{categoria}/{provider}.py`
-2. Use o decorator `@tool` do fastmcp
-3. Implemente funções com docstrings claras
-4. As tools são auto-registradas na inicialização
+1. Add a tool in the appropriate provider/category module.
+2. Use the existing tool registration and contract conventions.
+3. Declare any new provider SDK in the correct optional extra.
+4. Add tests for safe behavior, error handling and any side effects.
+5. Verify the MCP runtime and provider behavior in an isolated cloud account before making operational claims.
