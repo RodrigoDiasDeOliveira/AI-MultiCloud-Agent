@@ -152,6 +152,37 @@ A Dockerfile and Docker Compose definition are present. Their default command st
 
 The container also installs the base dependency set only; provider SDK extras must be included deliberately if the image is expected to expose those provider tools.
 
+## Central approval for mutation-sensitive tools
+
+The MCP server applies a central approval gate to every tool that is not classified as clearly read-only. Read-only classification is deliberately conservative; an unfamiliar action is treated as mutation-sensitive and requires approval.
+
+A mutation request is bound to the exact MCP tool name and canonical JSON arguments. Approval is one-time, expires after a short configurable lifetime (15 minutes by default), and is consumed before the provider function is called. Replays, changed arguments, expired requests and missing approvals are rejected. The middleware-only `approval_id` is removed before the original tool function receives its arguments.
+
+### Operator workflow
+
+1. Create a pending request locally; this does not execute or approve anything:
+
+```bash
+ai-multicloud-agent request-mutation \
+  --tool aws_create_ec2 \
+  --arguments-json '{"instance_type":"t3.micro","region":"eu-west-1"}' \
+  --reason "Create an isolated validation instance"
+```
+
+2. Review the displayed tool, arguments and reason. Approve explicitly:
+
+```bash
+ai-multicloud-agent approve-mutation <APPROVAL_ID> \
+  --operator "operator-id" \
+  --confirm
+```
+
+3. Pass the returned `approval_id` with the MCP tool call. The approval ID is not a provider argument and is stripped by middleware before execution.
+
+The default local approval database is `.data/mutation_approvals.sqlite3`. Override it with `AI_MULTICLOUD_APPROVAL_DB`. The database file is created with owner-only permissions where supported. Approval request, approval and consumption events are recorded locally.
+
+**Security boundary:** the operator name is a declared CLI identity, not an independently authenticated identity-provider claim. Protect local CLI access and the approval database. This local control is a fail-closed safety gate for the prototype; it is not a substitute for enterprise SSO, privileged access management, cloud IAM least privilege or an externally protected audit service.
+
 ## Safety and operational limits
 
 - Some cloud tool functions can create, stop or otherwise modify real cloud resources.
