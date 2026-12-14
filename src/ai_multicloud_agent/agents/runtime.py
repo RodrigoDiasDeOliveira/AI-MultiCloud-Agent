@@ -182,7 +182,7 @@ class ReadOnlyAgent:
                                 failed = True
                                 tool_output = {
                                     "error_type": type(error).__name__,
-                                    "message": str(error),
+                                    "message": "Tool execution failed; provider error details were withheld.",
                                 }
 
                         executed.append({
