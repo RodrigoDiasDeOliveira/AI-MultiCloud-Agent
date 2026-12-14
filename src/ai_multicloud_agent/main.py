@@ -18,7 +18,6 @@ from ai_multicloud_agent.core.approval import (
     approve_mutation as approve_mutation_request,
     create_pending_approval,
     get_approval,
-    tool_requires_approval,
 )
 
 console = Console()
