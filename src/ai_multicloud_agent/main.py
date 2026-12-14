@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Query
+import asyncio
 import json
 import typer
 from rich.console import Console
@@ -12,6 +13,7 @@ from ai_multicloud_agent.mcp.server import mcp
 from ai_multicloud_agent.config.settings import settings
 from ai_multicloud_agent.core.registry import ToolRegistry
 from ai_multicloud_agent.providers.diagnostics import run_preflight, run_connectivity_checks
+from ai_multicloud_agent.agents.runtime import ReadOnlyAgent
 from ai_multicloud_agent.core.approval import (
     ApprovalError,
     approve_mutation as approve_mutation_request,
@@ -154,6 +156,25 @@ def version():
     """Mostra a versão do projeto."""
     rprint("[bold cyan]AI-MultiCloud-Agent[/bold cyan] [dim]v0.2.0[/dim]")
     rprint("MCP Server para AI Agents gerenciarem infraestrutura multi-cloud")
+
+
+@cli.command("ask")
+def ask(
+    query: str = typer.Argument(..., help="Pergunta em linguagem natural para o agente LLM."),
+):
+    """Executa o agente LLM com ferramentas MCP somente de leitura."""
+    try:
+        result = asyncio.run(ReadOnlyAgent().run(query))
+    except Exception as error:
+        console.print(f"[red]Falha no agente: {type(error).__name__}: {error}[/red]")
+        raise typer.Exit(code=1) from error
+
+    console.print(Panel.fit(
+        result.get("answer") or "O agente não retornou uma resposta textual.",
+        title=f"AI-MultiCloud-Agent — {result['status']}",
+        border_style="green" if result["status"] == "completed" else "yellow",
+    ))
+    console.print_json(data=result)
 
 
 @cli.command("request-mutation")

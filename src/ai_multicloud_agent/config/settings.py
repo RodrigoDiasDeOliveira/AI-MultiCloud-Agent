@@ -1,3 +1,4 @@
+from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
@@ -41,6 +42,15 @@ class OracleSettings(BaseSettings):
     compartment_id: Optional[str] = None   # Necessário para muitas operações
 
 
+class AgentSettings(BaseModel):
+    # OpenAI-compatible endpoint. Ollama can serve this API locally.
+    base_url: str = "http://localhost:11434/v1"
+    model: str = "gemma4"
+    api_key: Optional[str] = None
+    timeout_seconds: float = 60.0
+    max_tool_rounds: int = 5
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -57,6 +67,7 @@ class Settings(BaseSettings):
     azure: AzureSettings = AzureSettings()
     gcp: GCPSettings = GCPSettings()
     oracle: OracleSettings = OracleSettings()
+    agent: AgentSettings = AgentSettings()
 
     @property
     def aws_credentials(self) -> dict[str, str]:
