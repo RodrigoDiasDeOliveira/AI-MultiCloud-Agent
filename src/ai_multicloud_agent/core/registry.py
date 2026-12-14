@@ -94,13 +94,11 @@ class ToolRegistry:
                 tools[module.__name__] = sorted(names)
         return tools
 
-    def register_all_tools(self, mcp: FastMCP) -> list[str]:
-        """Register every discovered tool definition on the supplied MCP server."""
-        print("🔄 Descobrindo e registrando tools do AI-MultiCloud-Agent MCP Server...\n")
-
+    def register_modules(self, mcp: FastMCP, modules: Iterable[Any]) -> list[str]:
+        """Register tool definitions from an explicit collection of modules."""
         registered: list[str] = []
         origins: dict[str, str] = {}
-        for module in self.discover_modules():
+        for module in modules:
             for candidate in self._module_tools(module):
                 tool_name = self._tool_name(candidate)
                 if tool_name in origins:
@@ -117,11 +115,15 @@ class ToolRegistry:
                 origins[tool_name] = module.__name__
                 registered.append(tool_name)
                 print(f"   ✅ Tool registrada: {tool_name} ({module.__name__})")
+        return registered
 
+    def register_all_tools(self, mcp: FastMCP) -> list[str]:
+        """Discover provider modules and register all their tool definitions."""
+        print("🔄 Descobrindo e registrando tools do AI-MultiCloud-Agent MCP Server...\\n")
+        registered = self.register_modules(mcp, self.discover_modules())
         if not registered:
             raise RuntimeError(
                 "No MCP tools were registered. Check provider SDK extras and tool module imports."
             )
-
-        print(f"\n🚀 MCP Server pronto: {len(registered)} tools registradas.\n")
+        print(f"\\n🚀 MCP Server pronto: {len(registered)} tools registradas.\\n")
         return registered
