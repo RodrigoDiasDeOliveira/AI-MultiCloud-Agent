@@ -119,11 +119,11 @@ class ToolRegistry:
 
     def register_all_tools(self, mcp: FastMCP) -> list[str]:
         """Discover provider modules and register all their tool definitions."""
-        print("🔄 Descobrindo e registrando tools do AI-MultiCloud-Agent MCP Server...\\n")
+        print("🔄 Descobrindo e registrando tools do AI-MultiCloud-Agent MCP Server...\n")
         registered = self.register_modules(mcp, self.discover_modules())
         if not registered:
             raise RuntimeError(
                 "No MCP tools were registered. Check provider SDK extras and tool module imports."
             )
-        print(f"\\n🚀 MCP Server pronto: {len(registered)} tools registradas.\\n")
+        print(f"\n🚀 MCP Server pronto: {len(registered)} tools registradas.\n")
         return registered
