@@ -73,7 +73,7 @@ def test_connectivity_check_uses_only_the_selected_read_only_probe(monkeypatch):
         "aws",
         lambda timeout: calls.append(timeout) or {
             "status": "connected",
-            "probe": "STS GetCallerIdentity",
+            "probe": "EC2 DescribeInstances",
             "check_type": "read_only_api",
         },
     )
