@@ -1,3 +1,4 @@
+from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
@@ -41,7 +42,7 @@ class OracleSettings(BaseSettings):
     compartment_id: Optional[str] = None   # Necessário para muitas operações
 
 
-class AgentSettings(BaseSettings):
+class AgentSettings(BaseModel):
     # OpenAI-compatible endpoint. Ollama can serve this API locally.
     base_url: str = "http://localhost:11434/v1"
     model: str = "gemma4"
