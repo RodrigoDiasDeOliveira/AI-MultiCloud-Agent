@@ -9,6 +9,7 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "typer>=0.15",
+    "rich>=13.9",
     "pydantic-settings>=2.5",
     "structlog>=24.4",
     "python-dotenv>=1.0",
