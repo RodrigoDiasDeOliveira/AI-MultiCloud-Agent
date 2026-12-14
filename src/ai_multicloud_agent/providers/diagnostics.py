@@ -51,10 +51,11 @@ def run_preflight() -> dict[str, Any]:
     credentials_file_exists = bool(
         credentials_path and Path(os.path.expanduser(credentials_path)).is_file()
     )
+    gcp_credentials_valid = not credentials_path or credentials_file_exists
     providers["gcp"] = {
         "status": (
             "ready_for_connectivity_check"
-            if gcp_sdk and settings.gcp.project_id
+            if gcp_sdk and settings.gcp.project_id and gcp_credentials_valid
             else "sdk_missing" if not gcp_sdk else "incomplete_configuration"
         ),
         "sdk_available": gcp_sdk,
@@ -85,7 +86,7 @@ def run_preflight() -> dict[str, Any]:
 def _classify_error(error: Exception) -> str:
     name = type(error).__name__.lower()
     message = str(error).lower()
-    status_code = getattr(error, "status_code", None)
+    status_code = getattr(error, "status_code", None) or getattr(error, "status", None)
     if "timeout" in name or "timed out" in message:
         return "timeout"
     if status_code in (401, 403) or any(
@@ -108,7 +109,7 @@ def _probe_aws(timeout: int) -> dict[str, Any]:
     if settings.aws.secret_access_key_resolved:
         credentials["aws_secret_access_key"] = settings.aws.secret_access_key_resolved
     client = boto3.client(
-        "sts",
+        "ec2",
         region_name=settings.aws.region,
         config=Config(
             connect_timeout=timeout,
@@ -117,8 +118,8 @@ def _probe_aws(timeout: int) -> dict[str, Any]:
         ),
         **credentials,
     )
-    client.get_caller_identity()
-    return {"status": "connected", "probe": "STS GetCallerIdentity", "check_type": "read_only_api"}
+    client.describe_instances(MaxResults=5)
+    return {"status": "connected", "probe": "EC2 DescribeInstances", "check_type": "read_only_api"}
 
 
 def _probe_azure(timeout: int) -> dict[str, Any]:
