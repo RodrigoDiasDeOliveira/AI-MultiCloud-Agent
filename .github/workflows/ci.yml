@@ -55,6 +55,7 @@ jobs:
           docker exec ai-multicloud-agent-ci fastmcp list http://127.0.0.1:8000/mcp/ > /tmp/mcp-tools.txt
           grep -q "aws_list_instances" /tmp/mcp-tools.txt
           python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).read().decode())"
+          python -c "import json, urllib.request; result=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health/providers/preflight', timeout=5)); assert result['check_type']=='local_preflight'; assert set(result['providers'])=={'aws','azure','gcp','oracle'}; print(result)"
 
       - name: Remove Docker container
         if: always()

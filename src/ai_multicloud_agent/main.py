@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 import json
 import typer
 from rich.console import Console
@@ -11,7 +11,7 @@ from typing import Optional
 from ai_multicloud_agent.mcp.server import mcp
 from ai_multicloud_agent.config.settings import settings
 from ai_multicloud_agent.core.registry import ToolRegistry
-from ai_multicloud_agent.providers import ProviderFactory
+from ai_multicloud_agent.providers.diagnostics import run_preflight, run_connectivity_checks
 from ai_multicloud_agent.core.approval import (
     ApprovalError,
     approve_mutation as approve_mutation_request,
@@ -37,10 +37,18 @@ def health() -> dict[str, str]:
 
 
 @app.get("/health/providers")
-def health_providers() -> dict:
-    providers = ["aws", "azure", "gcp", "oracle"]
-    status = [ProviderFactory.create_provider(provider).health_check() for provider in providers]
-    return {"providers": status}
+@app.get("/health/providers/preflight")
+def health_providers_preflight() -> dict:
+    """Inspect local SDK/configuration only; this endpoint makes no cloud API calls."""
+    return run_preflight()
+
+
+@app.get("/health/providers/connectivity")
+def health_providers_connectivity(
+    timeout: int = Query(default=8, ge=1, le=15),
+) -> dict:
+    """Run bounded, read-only API probes against configured cloud providers."""
+    return run_connectivity_checks(timeout=timeout)
 
 
 @app.get("/tools")
@@ -134,9 +142,9 @@ def tools(
     table.add_row("MCP Server Name", settings.mcp_server_name)
     table.add_row("Log Level", settings.log_level)
 
-    provider_status = [ProviderFactory.create_provider(cloud).health_check() for cloud in ["aws", "azure", "gcp", "oracle"]]
-    for provider in provider_status:
-        table.add_row(f"{provider['provider'].upper()} Status", provider["status"])
+    provider_status = run_preflight()["providers"]
+    for provider_name, provider in provider_status.items():
+        table.add_row(f"{provider_name.upper()} Preflight", provider["status"])
 
     console.print(table)
 
