@@ -1,7 +1,7 @@
+import asyncio
 import json
 from types import SimpleNamespace
 
-import pytest
 
 from ai_multicloud_agent.agents import runtime
 
@@ -75,8 +75,7 @@ def model_response(message):
     return {"choices": [{"message": message}]}
 
 
-@pytest.mark.asyncio
-async def test_agent_executes_only_read_only_tools_and_checks_tool_result(monkeypatch):
+def test_agent_executes_only_read_only_tools_and_checks_tool_result(monkeypatch):
     client_instance = FakeMCPClient(None)
     monkeypatch.setattr(runtime, "Client", lambda server: client_instance)
     http = FakeHTTPClient([
@@ -104,7 +103,7 @@ async def test_agent_executes_only_read_only_tools_and_checks_tool_result(monkey
         http_client=http,
     )
 
-    result = await agent.run("Liste minhas instâncias EC2.")
+    result = asyncio.run(agent.run("Liste minhas instâncias EC2."))
 
     assert result["status"] == "completed"
     assert result["verification"] == {
@@ -134,7 +133,7 @@ async def test_agent_does_not_expose_mutation_tools(monkeypatch):
     ])
     agent = runtime.ReadOnlyAgent(server=object(), http_client=http)
 
-    result = await agent.run("Crie uma instância EC2.")
+    result = await agent.run("Crie uma instância EC2."))
 
     assert result["status"] == "completed"
     exposed_names = {
@@ -168,7 +167,7 @@ async def test_agent_rejects_model_tool_calls_not_in_read_only_catalog(monkeypat
     ])
     agent = runtime.ReadOnlyAgent(server=object(), http_client=http)
 
-    result = await agent.run("Crie uma instância.")
+    result = await agent.run("Crie uma instância."))
 
     assert result["status"] == "completed_with_tool_errors"
     assert result["verification"]["failed_calls"] == 1
@@ -197,7 +196,7 @@ async def test_agent_stops_when_tool_round_limit_is_reached(monkeypatch):
         max_tool_rounds=1,
     )
 
-    result = await agent.run("Consulte as instâncias.")
+    result = await agent.run("Consulte as instâncias."))
 
     assert result["status"] == "max_tool_rounds_reached"
     assert result["verification"]["status"] == "incomplete"
