@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import contextmanager
 import json
 import os
 import sqlite3
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 class ApprovalError(ValueError):
@@ -46,12 +47,13 @@ def _canonical_arguments(tool_name: str, arguments: dict[str, Any]) -> tuple[str
     return encoded, hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def _connect(database_path: str | Path | None = None) -> sqlite3.Connection:
+@contextmanager
+def _connect(database_path: str | Path | None = None) -> Iterator[sqlite3.Connection]:
     path = Path(database_path) if database_path is not None else default_database_path()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     connection = sqlite3.connect(path, timeout=10, isolation_level=None)
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA busy_timeout=10000")
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS mutation_approvals (
@@ -85,7 +87,10 @@ def _connect(database_path: str | Path | None = None) -> sqlite3.Connection:
         os.chmod(path, 0o600)
     except OSError:
         pass
-    return connection
+    try:
+        yield connection
+    finally:
+        connection.close()
 
 
 def create_pending_approval(
