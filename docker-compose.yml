@@ -1,28 +1,18 @@
-version: '3.9'
-
 services:
   ai-multicloud-agent:
     build: .
+    image: ai-multicloud-agent:local
     container_name: ai-multicloud-agent
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
-    volumes:
-      - .:/app
-      - ./src:/app/src
-    restart: unless-stopped
     environment:
-      - LOG_LEVEL=INFO
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - approval-data:/app/.data
+    init: true
+    restart: unless-stopped
 
-  # Opcional: Redis para cache/filas (futuro)
-  # redis:
-  #   image: redis:7-alpine
-  #   ports:
-  #     - "6379:6379"
+volumes:
+  approval-data:
