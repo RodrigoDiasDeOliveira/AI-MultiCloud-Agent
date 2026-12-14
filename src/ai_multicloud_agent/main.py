@@ -10,7 +10,6 @@ from typing import Optional
 
 from ai_multicloud_agent.mcp.server import mcp
 from ai_multicloud_agent.config.settings import settings
-from ai_multicloud_agent.tools.registry import register_all_tools
 from ai_multicloud_agent.core.registry import ToolRegistry
 from ai_multicloud_agent.providers import ProviderFactory
 from ai_multicloud_agent.core.approval import (
@@ -68,13 +67,11 @@ def run(
         border_style="cyan"
     ))
 
-    register_all_tools(mcp)
-
-    rprint(f"\n[green]✅ Servidor MCP rodando em:[/green] http://{host}:{port}")
+    rprint(f"\n[green]✅ Servidor MCP rodando em:[/green] http://{host}:{port}/mcp/")
     rprint("[yellow]📡 Agentes de IA podem se conectar via Model Context Protocol[/yellow]\n")
 
     try:
-        mcp.run(host=host, port=port)
+        mcp.run(transport="http", host=host, port=port)
     except KeyboardInterrupt:
         console.print("\n[yellow]🛑 Servidor encerrado pelo usuário.[/yellow]")
     except Exception as e:
