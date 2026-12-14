@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 
 from ai_multicloud_agent.core.approval import (
@@ -183,3 +184,58 @@ def test_read_only_request_cannot_be_approved(tmp_path):
             "This should not be approvable",
             database_path=tmp_path / "approvals.sqlite3",
         )
+
+
+
+def test_fastmcp_client_lists_and_executes_only_approved_mutations(tmp_path):
+    database = tmp_path / "approvals.sqlite3"
+    middleware = MutationApprovalMiddleware(str(database))
+    server = FastMCP("approval-test-server", middleware=[middleware])
+    executed = []
+
+    @server.tool
+    def destructive_test_tool(resource_name: str) -> str:
+        """A test-only mutation used to verify the central approval gate."""
+        executed.append(resource_name)
+        return f"created:{resource_name}"
+
+    async def scenario():
+        async with Client(server) as client:
+            listed_tools = await client.list_tools()
+            listed = next(tool for tool in listed_tools if tool.name == "destructive_test_tool")
+            schema = getattr(listed, "inputSchema", None)
+            if schema is None:
+                schema = getattr(listed, "input_schema", None)
+            assert schema is not None
+            assert "approval_id" in schema["properties"]
+            assert "approval_id" in schema["required"]
+
+            blocked = await client.call_tool(
+                "destructive_test_tool",
+                {"resource_name": "demo-resource"},
+                raise_on_error=False,
+            )
+            assert blocked.is_error
+            assert executed == []
+
+            request = create_pending_approval(
+                "destructive_test_tool",
+                {"resource_name": "demo-resource"},
+                "Verify MCP end-to-end approval",
+                database_path=database,
+            )
+            approve_mutation(
+                request["approval_id"], "mcp-integration-operator", database_path=database
+            )
+            allowed = await client.call_tool(
+                "destructive_test_tool",
+                {
+                    "resource_name": "demo-resource",
+                    "approval_id": request["approval_id"],
+                },
+                raise_on_error=False,
+            )
+            assert not allowed.is_error
+            assert executed == ["demo-resource"]
+
+    asyncio.run(scenario())
