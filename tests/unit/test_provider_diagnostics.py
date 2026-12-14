@@ -88,3 +88,33 @@ def test_connectivity_check_uses_only_the_selected_read_only_probe(monkeypatch):
 def test_connectivity_failure_is_classified_without_returning_raw_error():
     error = TimeoutError("request timed out with sensitive response")
     assert diagnostics._classify_error(error) == "timeout"
+
+
+def test_api_keeps_preflight_and_live_connectivity_as_separate_routes(monkeypatch):
+    from fastapi.testclient import TestClient
+    from ai_multicloud_agent import main
+
+    monkeypatch.setattr(
+        main,
+        "run_preflight",
+        lambda: {"check_type": "local_preflight", "providers": {"aws": {"status": "ready_for_connectivity_check"}}},
+    )
+    monkeypatch.setattr(
+        main,
+        "run_connectivity_checks",
+        lambda timeout: {"check_type": "read_only_api", "timeout": timeout, "providers": {"aws": {"status": "connected"}}},
+    )
+    client = TestClient(main.app)
+
+    preflight = client.get("/health/providers/preflight")
+    legacy_alias = client.get("/health/providers")
+    connectivity = client.get("/health/providers/connectivity?timeout=3")
+    invalid_timeout = client.get("/health/providers/connectivity?timeout=30")
+
+    assert preflight.status_code == 200
+    assert preflight.json()["check_type"] == "local_preflight"
+    assert legacy_alias.json() == preflight.json()
+    assert connectivity.status_code == 200
+    assert connectivity.json()["check_type"] == "read_only_api"
+    assert connectivity.json()["timeout"] == 3
+    assert invalid_timeout.status_code == 422
