@@ -31,3 +31,31 @@ jobs:
 
       - name: Run test suite
         run: python -m pytest -q
+
+      - name: Build Docker image
+        run: docker build --pull -t ai-multicloud-agent:ci .
+
+      - name: Start Docker container
+        run: docker run -d --name ai-multicloud-agent-ci -p 8000:8000 ai-multicloud-agent:ci
+
+      - name: Verify container health and MCP tool discovery
+        run: |
+          for attempt in $(seq 1 45); do
+            status="$(docker inspect --format='{{.State.Health.Status}}' ai-multicloud-agent-ci)"
+            if [ "$status" = "healthy" ]; then
+              break
+            fi
+            if [ "$status" = "unhealthy" ]; then
+              docker logs ai-multicloud-agent-ci
+              exit 1
+            fi
+            sleep 2
+          done
+          test "$(docker inspect --format='{{.State.Health.Status}}' ai-multicloud-agent-ci)" = "healthy"
+          docker exec ai-multicloud-agent-ci fastmcp list http://127.0.0.1:8000/mcp/ > /tmp/mcp-tools.txt
+          grep -q "aws_list_instances" /tmp/mcp-tools.txt
+          python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).read().decode())"
+
+      - name: Remove Docker container
+        if: always()
+        run: docker rm -f ai-multicloud-agent-ci || true

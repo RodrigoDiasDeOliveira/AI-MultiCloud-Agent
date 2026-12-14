@@ -1,4 +1,6 @@
 from fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from ai_multicloud_agent.config.settings import settings
 from ai_multicloud_agent.core.approval_middleware import MutationApprovalMiddleware
@@ -15,6 +17,14 @@ mcp = FastMCP(
 
 # Register provider tools and enforce the approval gate for mutation-sensitive calls.
 register_all_tools(mcp)
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(request: Request) -> JSONResponse:
+    """Report that the HTTP MCP process is alive; does not probe cloud providers."""
+    return JSONResponse(
+        {"status": "ok", "service": settings.mcp_server_name, "transport": "streamable-http"}
+    )
 
 if __name__ == "__main__":
     mcp.run()

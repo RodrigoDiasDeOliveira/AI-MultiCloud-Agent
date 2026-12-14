@@ -32,7 +32,7 @@ The CLI command:
 ai-multicloud-agent run --host 0.0.0.0 --port 8000
 ```
 
-registers tools and starts the FastMCP server through `mcp.run()`. It does **not** start the separately declared FastAPI application.
+registers provider tools during MCP server initialization and starts FastMCP with the Streamable HTTP transport. The MCP endpoint is `http://localhost:8000/mcp/`; the same process exposes `GET /health` for container and service health checks. The CLI does not register the same tools a second time.
 
 ### Separate FastAPI application
 
@@ -144,13 +144,13 @@ python -m pip install -e ".[dev]"
 pytest -q
 ```
 
-**CI limitation:** the current `.github/workflows/ci.yml` contains unresolved merge-conflict markers. GitHub Actions cannot treat that file as a valid workflow until the conflict is resolved. The presence of tests or a workflow file is not evidence of a passing current CI run.
+The GitHub Actions workflow installs the provider and development extras, runs the test suite, builds the Docker image, and smoke-tests the running container's health route and MCP tool discovery. A successful CI run is evidence for that specific commit and workflow; it is not evidence of cloud-provider connectivity or production operation.
 
 ## Docker status
 
-A Dockerfile and Docker Compose definition are present. Their default command starts the MCP CLI, while their configured health checks request the FastAPI `/health` route. Because the default MCP command does not start the separate FastAPI application, this health-check/entrypoint pairing is not established as valid. Do not use a successful image build as proof that the container health check or HTTP API is operational.
+The Docker image starts the MCP CLI using Streamable HTTP on port `8000`. The MCP server itself exposes `GET /health`, so the image health check probes the process that actually serves MCP rather than the separate FastAPI application. The image installs the AWS, Azure, Google Cloud and OCI SDK extras so their tool modules can be discovered; credentials are supplied at runtime and no cloud connectivity is implied by installation.
 
-The container also installs the base dependency set only; provider SDK extras must be included deliberately if the image is expected to expose those provider tools.
+Docker Compose inherits the image health check, binds the published port to loopback by default, and persists the local approval database in a named volume. It intentionally does not bind-mount the source tree over the application image. The HTTP MCP server has no remote identity provider configured; keep this prototype on a trusted network and do not expose it publicly or use production credentials.
 
 ## Central approval for mutation-sensitive tools
 
@@ -186,7 +186,7 @@ The default local approval database is `.data/mutation_approvals.sqlite3`. Overr
 ## Safety and operational limits
 
 - Some cloud tool functions can create, stop or otherwise modify real cloud resources.
-- The reviewed source does not establish one centralized approval and policy gate for every mutating provider operation.
+- Mutation-sensitive tools pass through the central, one-time approval middleware. The operator name is still a locally declared CLI value, not an independently authenticated identity-provider claim.
 - Provider adapters and tool modules do not prove live provider connectivity or permissions.
 - Do not use production credentials or grant broad cloud permissions to this prototype.
 - Before controlled use, validate each provider/tool separately, restrict credentials to a dedicated test scope, and require explicit human confirmation for high-impact changes.
