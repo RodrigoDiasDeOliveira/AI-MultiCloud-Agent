@@ -1,5 +1,4 @@
 import asyncio
-import json
 
 import pytest
 from fastmcp import Client, FastMCP
@@ -203,9 +202,9 @@ def test_fastmcp_client_lists_and_executes_only_approved_mutations(tmp_path):
         async with Client(server) as client:
             listed_tools = await client.list_tools()
             listed = next(tool for tool in listed_tools if tool.name == "destructive_test_tool")
-            schema = getattr(listed, "inputSchema", None)
+            schema = getattr(listed, "input_schema", None)
             if schema is None:
-                schema = getattr(listed, "input_schema", None)
+                schema = getattr(listed, "inputSchema", None)
             assert schema is not None
             assert "approval_id" in schema["properties"]
             assert "approval_id" in schema["required"]
