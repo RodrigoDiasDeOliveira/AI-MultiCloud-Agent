@@ -196,3 +196,37 @@ def test_agent_stops_when_tool_round_limit_is_reached(monkeypatch):
 
     assert result["status"] == "max_tool_rounds_reached"
     assert result["verification"]["status"] == "incomplete"
+
+
+def test_agent_withholds_raw_provider_error_from_model_context(monkeypatch):
+    async def failing_call(self, name, arguments):
+        raise RuntimeError("sensitive account and resource details")
+
+    monkeypatch.setattr(runtime, "Client", lambda server: FakeMCPClient(server))
+    monkeypatch.setattr(FakeMCPClient, "call_tool", failing_call)
+    http = FakeHTTPClient([
+        model_response({
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{
+                "id": "call-failure",
+                "type": "function",
+                "function": {
+                    "name": "aws_list_instances",
+                    "arguments": "{}",
+                },
+            }],
+        }),
+        model_response({
+            "role": "assistant",
+            "content": "A consulta falhou e não foi possível verificar as instâncias.",
+        }),
+    ])
+    agent = runtime.ReadOnlyAgent(server=object(), http_client=http)
+
+    result = asyncio.run(agent.run("Liste as instâncias."))
+
+    assert result["status"] == "completed_with_tool_errors"
+    assert result["tool_calls"][0]["is_error"] is True
+    assert "sensitive account" not in json.dumps(http.requests, ensure_ascii=False)
+    assert "sensitive account" not in json.dumps(result, ensure_ascii=False)
