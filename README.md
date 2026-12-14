@@ -52,9 +52,21 @@ Its routes are:
 
 The MCP HTTP runtime exposes the same provider diagnostic paths alongside its own `GET /health`. Preflight checks SDK availability and local configuration only. It never authenticates against a provider or sends a cloud request. The connectivity route is a separate, explicit action: AWS EC2 `DescribeInstances`, Azure Compute `virtual_machines.list_all`, GCP Compute Engine `instances.list`, and OCI Compute `list_instances`. These calls are read-only and do not create, modify or delete resources. A successful probe demonstrates only that the selected read API was reachable with the current identity; it does not prove write permissions or general production readiness. Failed probes return a classification and exception type, not raw provider error text or resource details.
 
-### Agent behavior
+### LLM agent (initial read-only milestone)
 
-The repository contains MCP tools and agent-related code, but the default CLI starts the MCP server. The conversational `MultiCloudAgent` path described in the implementation review uses keyword-based branching and scripted responses; it is not evidence of a complete LLM planner that autonomously selects, executes and verifies cloud operations. A separate experimental agent path must be assessed independently before being described as part of the default runtime.
+The CLI exposes an explicit natural-language entrypoint:
+
+```bash
+ai-multicloud-agent ask "Liste as instâncias EC2 na região eu-west-1"
+```
+
+The agent discovers tools from the local FastMCP server, filters the catalog to tools classified as read-only by the central approval policy, sends their JSON schemas to an OpenAI-compatible chat-completions endpoint, executes selected tools through an in-process FastMCP client, and returns the model response with a structured record of tool calls and execution errors.
+
+The default model endpoint is local Ollama (`http://localhost:11434/v1`) with model name `gemma4`. Configure `AGENT__BASE_URL`, `AGENT__MODEL`, optional `AGENT__API_KEY`, `AGENT__TIMEOUT_SECONDS` and `AGENT__MAX_TOOL_ROUNDS` in `.env`. A hosted OpenAI-compatible endpoint can be configured by changing the base URL and supplying its API key. The model must already be available at the selected endpoint.
+
+**Safety boundary:** this first milestone does not expose mutation-sensitive tools to the model. Creation, update and deletion requests are not executed by the agent; they remain subject to the separate operator approval workflow. The agent has a bounded tool-call loop and reports tool failures separately. Its verification status means that tool-call results were checked for execution errors; it is not an independent audit of cloud state or proof of production readiness.
+
+The older `MultiCloudAgent` class remains a scripted demonstration and is not the LLM runtime. The new `ReadOnlyAgent` is the explicit LLM/MCP integration path. This milestone does not claim autonomous mutation planning or execution.
 
 ## Provider dependencies
 
