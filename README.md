@@ -17,7 +17,7 @@ For the source-level comparison between the README, code, CI, Docker entrypoint 
 - Dynamic tool registration and discovery.
 - Provider abstractions and provider-specific tool modules for AWS, Azure, GCP and OCI.
 - Optional dependency groups for cloud SDKs, so a base installation does not include every provider SDK.
-- A separate FastAPI application object with `/health`, `/health/providers` and `/tools` routes.
+- A separate FastAPI application object with `/health`, provider diagnostic routes and `/tools`; the primary MCP HTTP runtime also exposes its own health and provider diagnostic routes.
 - Unit and integration test files under `tests/`.
 
 The available tool set is installation-dependent. Missing optional SDKs can cause provider modules to be skipped during discovery. A configured credential or a positive configuration preflight is not proof that a cloud API call will succeed or that the identity has the required permissions.
@@ -45,10 +45,12 @@ uvicorn ai_multicloud_agent.main:app --host 0.0.0.0 --port 8001
 Its routes are:
 
 - `GET /health`
-- `GET /health/providers`
+- `GET /health/providers` (local preflight; compatibility alias)
+- `GET /health/providers/preflight` (local SDK/configuration inspection; no cloud API calls)
+- `GET /health/providers/connectivity?timeout=8` (explicit read-only API calls; timeout is 1–15 seconds)
 - `GET /tools`
 
-The provider health checks are configuration/preflight signals; they do not prove live access, permissions or successful resource operations.
+The MCP HTTP runtime exposes the same provider diagnostic paths alongside its own `GET /health`. Preflight checks SDK availability and local configuration only. It never authenticates against a provider or sends a cloud request. The connectivity route is a separate, explicit action: AWS EC2 `DescribeInstances`, Azure Compute `virtual_machines.list_all`, GCP Compute Engine `instances.list`, and OCI Compute `list_instances`. These calls are read-only and do not create, modify or delete resources. A successful probe demonstrates only that the selected read API was reachable with the current identity; it does not prove write permissions or general production readiness. Failed probes return a classification and exception type, not raw provider error text or resource details.
 
 ### Agent behavior
 
